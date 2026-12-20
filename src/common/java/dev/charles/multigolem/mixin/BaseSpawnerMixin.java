@@ -7,7 +7,7 @@ import dev.charles.multigolem.identity.GolemIdentity;
 import dev.charles.multigolem.spawn.GolemAvailabilityGuards;
 import dev.charles.multigolem.spawn.SpawnerVariantMarker;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -38,11 +38,11 @@ public abstract class BaseSpawnerMixin {
         method = "serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/level/storage/TagValueInput;create(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;"
+            target = "Lnet/minecraft/world/level/storage/TagValueInput;create(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;"
         ),
         require = 1
     )
-    private ValueInput multigolem$stashVariantForSpawnerEntity(ProblemReporter reporter, HolderLookup.Provider registries, CompoundTag entityTag) {
+    private ValueInput multigolem$stashVariantForSpawnerEntity(ProblemReporter reporter, HolderGetter.Provider registries, CompoundTag entityTag) {
         MULTIGOLEM_SPAWNER_IDENTITY.set(SpawnerVariantMarker.readIdentity(entityTag));
         return TagValueInput.create(reporter, registries, entityTag);
     }
