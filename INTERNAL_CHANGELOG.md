@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented agent setup, release authorization, and Fabric and NeoForge verification in the root agent guide and multiloader matrix. Updated the NeoForge client guide to reflect its config screen and networking responsibilities.
+
 - Added Client and Server environment tags to CurseForge upload metadata, following the CarryBabyAnimals upload fix, and reject API error-code responses before reporting success.
 
 - Tailored compatibility release notes to each loader for Modrinth and CurseForge uploads, while preserving combined GitHub Release notes.
