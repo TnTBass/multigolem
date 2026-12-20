@@ -58,6 +58,17 @@ class NeoForgePermissionsSourceTest {
     }
 
     @Test
+    void neoforgePermissionResolverKeepsBothRuntimeSignatures() throws IOException {
+        String source = Files.readString(Path.of(
+            "src/neoforge/java/dev/charles/multigolem/neoforge/permissions/NeoForgeMultiGolemPermissions.java"));
+
+        assertTrue(source.contains("public T resolve(ServerPlayer player, UUID playerId, PermissionDynamicContext<?>... context)"),
+            "The first 26.4.1 NeoForge builds call the ServerPlayer overload.");
+        assertTrue(source.contains("public T resolve(PermissionSetSupplier source, UUID playerId, PermissionDynamicContext<?>... context)"),
+            "NeoForge 26.4.1.4 and later call the PermissionSetSupplier overload.");
+    }
+
+    @Test
     void neoforgeEntrypointRegistersPermissionsBeforeGameplayAdapters() throws IOException {
         String source = Files.readString(Path.of(
             "src/neoforge/java/dev/charles/multigolem/neoforge/MultiGolemNeoForge.java"));
