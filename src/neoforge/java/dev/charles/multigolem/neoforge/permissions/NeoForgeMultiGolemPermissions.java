@@ -4,15 +4,19 @@ import dev.charles.multigolem.GolemVariant;
 import dev.charles.multigolem.MultiGolem;
 import dev.charles.multigolem.permissions.MultiGolemPermissionNodes;
 import dev.charles.multigolem.permissions.MultiGolemPermissions;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.server.permission.PermissionAPI;
 import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
+import net.neoforged.neoforge.server.permission.nodes.PermissionDynamicContext;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
 import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class NeoForgeMultiGolemPermissions {
@@ -77,7 +81,19 @@ public final class NeoForgeMultiGolemPermissions {
             MultiGolem.MOD_ID,
             nodeName.substring((MultiGolem.MOD_ID + ".").length()),
             PermissionTypes.BOOLEAN,
-            (player, playerUUID, context) -> MultiGolemPermissionNodes.defaultAllowed(nodeName)
+            new DefaultPermissionResolver<>(MultiGolemPermissionNodes.defaultAllowed(nodeName))
         ));
+    }
+
+    // NeoForge 26.4.1.4 changed the resolver parameter from ServerPlayer to PermissionSetSupplier.
+    // The generic return type keeps both JVM signatures compatible with PermissionResolver.
+    private record DefaultPermissionResolver<T>(T value) implements PermissionNode.PermissionResolver<T> {
+        public T resolve(ServerPlayer player, UUID playerId, PermissionDynamicContext<?>... context) {
+            return value;
+        }
+
+        public T resolve(PermissionSetSupplier source, UUID playerId, PermissionDynamicContext<?>... context) {
+            return value;
+        }
     }
 }

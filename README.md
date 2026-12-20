@@ -2,6 +2,8 @@
 
 A Fabric and NeoForge mod for Minecraft 26.4.1 that adds Copper, Redstone, Gold, Lapis, Emerald, Diamond, Netherite, and Zombie golem variants alongside the vanilla Iron Golem. Built by Tyler and Charles.
 
+Minecraft 26.4.1 requires Java 25 or newer. Use Fabric Loader 0.20.0 or newer with Fabric API 0.169.5+26.4.1 or a newer version for your Minecraft release, or use NeoForge 26.4.1.0-beta or a later compatible build. Mod Menu is optional.
+
 ## What it does
 
 - Eight new golem tiers, built like an Iron Golem (T-pattern + carved pumpkin) but with a different body block.

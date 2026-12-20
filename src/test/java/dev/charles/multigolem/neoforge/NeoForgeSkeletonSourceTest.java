@@ -16,7 +16,7 @@ class NeoForgeSkeletonSourceTest {
     void neoforgeCoordinatesAreRecordedForMinecraft2641() throws IOException {
         String properties = Files.readString(Path.of("gradle.properties"));
 
-        assertTrue(properties.contains("neoforge_version=26.4.1.4-beta"));
+        assertTrue(properties.contains("neoforge_version=26.4.1.0-beta"));
         assertTrue(properties.contains("moddevgradle_version=2.0.151"));
         assertTrue(properties.contains("minecraft_version=26.4.1"));
     }
@@ -31,7 +31,7 @@ class NeoForgeSkeletonSourceTest {
         assertTrue(metadata.contains("displayName=\"MultiGolem\""));
         assertTrue(metadata.contains("logoFile=\"assets/multigolem/icon.png\""));
         assertTrue(metadata.contains("modId=\"neoforge\""));
-        assertTrue(metadata.contains("versionRange=\"[26.4.1.4-beta,)\""));
+        assertTrue(metadata.contains("versionRange=\"[26.4.1.0-beta,)\""));
         assertTrue(metadata.contains("modId=\"minecraft\""));
         assertTrue(metadata.contains("versionRange=\"[26.4.1,)\""));
     }

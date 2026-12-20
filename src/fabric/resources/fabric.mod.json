@@ -32,8 +32,8 @@
     { "config": "multigolem.client.mixins.json", "environment": "client" }
   ],
   "depends": {
-    "fabricloader": ">=0.20.1",
-    "fabric-api": ">=0.170.0+26.4.1",
+    "fabricloader": ">=0.20.0",
+    "fabric-api": ">=0.169.5+26.4.1",
     "minecraft": ">=26.4.1",
     "java": ">=25"
   }

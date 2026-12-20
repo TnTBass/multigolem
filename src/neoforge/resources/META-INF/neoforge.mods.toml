@@ -21,7 +21,7 @@ description='''Adds Copper, Gold, Emerald, Diamond, Netherite, and zombie golem 
 [[dependencies.multigolem]]
 modId="neoforge"
 type="required"
-versionRange="[26.4.1.4-beta,)"
+versionRange="[26.4.1.0-beta,)"
 ordering="NONE"
 side="BOTH"
 
