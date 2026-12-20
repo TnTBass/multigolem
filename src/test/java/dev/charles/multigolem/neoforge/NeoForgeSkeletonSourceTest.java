@@ -13,12 +13,12 @@ class NeoForgeSkeletonSourceTest {
     // The Fabric test task sets workingDir to rootProject.projectDir; keep these
     // paths repo-root relative to match the existing source-text tests.
     @Test
-    void neoforgeCoordinatesAreRecordedForMinecraft263() throws IOException {
+    void neoforgeCoordinatesAreRecordedForMinecraft2641() throws IOException {
         String properties = Files.readString(Path.of("gradle.properties"));
 
-        assertTrue(properties.contains("neoforge_version=26.3.0.8-beta"));
-        assertTrue(properties.contains("moddevgradle_version=2.0.147"));
-        assertTrue(properties.contains("Minecraft 26.3"));
+        assertTrue(properties.contains("neoforge_version=26.4.1.4-beta"));
+        assertTrue(properties.contains("moddevgradle_version=2.0.151"));
+        assertTrue(properties.contains("minecraft_version=26.4.1"));
     }
 
     @Test
@@ -31,9 +31,9 @@ class NeoForgeSkeletonSourceTest {
         assertTrue(metadata.contains("displayName=\"MultiGolem\""));
         assertTrue(metadata.contains("logoFile=\"assets/multigolem/icon.png\""));
         assertTrue(metadata.contains("modId=\"neoforge\""));
-        assertTrue(metadata.contains("versionRange=\"[26.3.0.8-beta,26.4)\""));
+        assertTrue(metadata.contains("versionRange=\"[26.4.1.4-beta,)\""));
         assertTrue(metadata.contains("modId=\"minecraft\""));
-        assertTrue(metadata.contains("versionRange=\"[26.3]\""));
+        assertTrue(metadata.contains("versionRange=\"[26.4.1,)\""));
     }
 
     @Test

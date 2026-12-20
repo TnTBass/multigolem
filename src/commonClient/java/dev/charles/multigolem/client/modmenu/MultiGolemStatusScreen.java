@@ -37,9 +37,9 @@ public final class MultiGolemStatusScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, tickDelta);
-        MultiGolemStatusWidget.renderTopRight(guiGraphics, font, width, 0, mouseX, mouseY);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
+        MultiGolemStatusWidget.renderTopRight(guiGraphics, font, width, 0, guiGraphics.mouseX(), guiGraphics.mouseY());
     }
 
     @Override

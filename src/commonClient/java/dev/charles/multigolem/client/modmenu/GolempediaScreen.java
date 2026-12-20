@@ -45,8 +45,8 @@ public final class GolempediaScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, tickDelta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         if (entries.isEmpty()) {
             Component empty = Component.literal("Golempedia");
             guiGraphics.text(font, empty, (width - font.width(empty)) / 2, height / 2 - 5, 0xFFFFFFFF);

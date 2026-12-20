@@ -66,9 +66,9 @@ Players with ModMenu installed can open MultiGolem's client-side hub to check wh
 
 ## Requirements
 
-- Minecraft 26.3
-- Fabric build: Fabric Loader 0.19.5+ and Fabric API 0.161.0+26.3
-- NeoForge build: NeoForge 26.3.0.8-beta or later compatible 26.3 runtime
+- Minecraft 26.4.1
+- Fabric build: Fabric Loader 0.20.1+ and Fabric API 0.170.0+26.4.1
+- NeoForge build: NeoForge 26.4.1.4-beta or later compatible runtime
 
 ## Spawn Eggs
 

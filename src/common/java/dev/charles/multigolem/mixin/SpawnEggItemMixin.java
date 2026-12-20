@@ -35,10 +35,13 @@ import java.util.Optional;
 public abstract class SpawnEggItemMixin {
     @Inject(
         method = "useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Spawner;setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V"
-        ),
+        at = {
+            @At(value = "INVOKE",
+                target = "Lnet/minecraft/world/level/Spawner;setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V"),
+            @At(value = "INVOKE",
+                target = "Lnet/minecraft/world/level/Spawner;setEntityData(Lnet/minecraft/world/item/component/TypedEntityData;Lnet/minecraft/util/RandomSource;)V")
+        },
+        require = 2,
         cancellable = true
     )
     private void multigolem$denyMarkedSpawnerUse(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
@@ -73,8 +76,7 @@ public abstract class SpawnEggItemMixin {
         method = "useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Spawner;setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V",
-            shift = At.Shift.AFTER
+            target = "Lnet/minecraft/world/level/Level;sendBlockUpdated(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;I)V"
         )
     )
     private void multigolem$markSpawnerSpawnData(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
@@ -90,9 +92,9 @@ public abstract class SpawnEggItemMixin {
 
         Optional<GolemIdentity> identity = SpawnEggStacks.identityFrom(context.getItemInHand());
         if (identity.isPresent()) {
-            // Vanilla setEntityId and this marker write run synchronously inside the same server useOn call.
+            // Both vanilla spawner mutations finish before the block update is sent.
             SpawnerVariantMarker.writeIdentity(data.getEntityToSpawn(), identity.get());
-        } else if (SpawnEggItem.getType(context.getItemInHand()) == EntityTypes.IRON_GOLEM) {
+        } else if (SpawnEggItem.spawnsEntity(context.getItemInHand(), EntityTypes.IRON_GOLEM)) {
             SpawnerVariantMarker.clear(data.getEntityToSpawn());
         }
     }

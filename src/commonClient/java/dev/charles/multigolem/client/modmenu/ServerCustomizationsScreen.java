@@ -29,8 +29,8 @@ public final class ServerCustomizationsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, tickDelta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         ServerCustomizationsClientState state = ServerCustomizationsClient.state();
         if (state.viewState() == ServerCustomizationsClientState.ViewState.UNAVAILABLE) {
             renderCenteredLine(guiGraphics, UNAVAILABLE, height / 2 - 5, 0xFFAAAAAA);

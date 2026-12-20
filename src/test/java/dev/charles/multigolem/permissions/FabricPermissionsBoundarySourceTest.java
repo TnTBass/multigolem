@@ -22,8 +22,9 @@ class FabricPermissionsBoundarySourceTest {
     void fabricAdapterOwnsFabricPermissionsApiLookup() throws IOException {
         String source = Files.readString(Path.of("src/fabric/java/dev/charles/multigolem/fabric/permissions/FabricMultiGolemPermissions.java"));
 
-        assertTrue(source.contains("me.lucko.fabric.api.permissions.v0.Permissions"));
-        assertTrue(source.contains("Permissions.check(player, node, defaultValue)"));
+        assertTrue(source.contains("me.lucko.fabric.api.permissions.v0.PermissionCheckEvent"));
+        assertTrue(source.contains("onPermissionCheck(player.createCommandSourceStack(), node)"));
+        assertTrue(source.contains(".orElse(defaultValue)"));
         assertTrue(source.contains("MultiGolemPermissions.registerLookup"));
     }
 }

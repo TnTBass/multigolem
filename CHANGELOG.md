@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Updated compatibility to Minecraft 26.4.1 for Fabric and NeoForge.
+- Removed the upper version bounds from both loader manifests.
+
 ## 0.8.2+mc26.3 — 2026-09-21
 
 - Updated compatibility to Minecraft 26.3 for Fabric and NeoForge.
