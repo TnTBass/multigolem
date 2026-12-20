@@ -20,7 +20,7 @@ def section_name_from_header(line: str) -> str | None:
     return re.split(r"\s+[—-]\s+", name, maxsplit=1)[0].strip()
 
 
-def extract_section(changelog: Path, section: str, loader: str | None = None) -> str:
+def extract_section(changelog: Path, section: str) -> str:
     lines = changelog.read_text(encoding="utf-8").splitlines()
     in_section = False
     captured: list[str] = []
@@ -42,16 +42,32 @@ def extract_section(changelog: Path, section: str, loader: str | None = None) ->
     while captured and not captured[-1].strip():
         captured.pop()
 
-    notes = "\n".join(captured)
-    if loader is not None:
-        loader_name = {"fabric": "Fabric", "neoforge": "NeoForge"}[loader]
-        # Tailor only the standard compatibility bullet; other release copy stays verbatim.
-        notes = re.sub(
-            r"(?m)^(- Updated compatibility to Minecraft [0-9]+(?:\.[0-9]+)* for )Fabric and NeoForge\.$",
-            lambda match: f"{match.group(1)}{loader_name}.",
-            notes,
-        )
-    return notes
+    return "\n".join(captured)
+
+
+def release_notes(changelog: Path, section: str, loader: str | None = None) -> str:
+    public_notes = extract_section(changelog, section)
+    if not public_notes.strip():
+        raise ValueError(f"Could not find non-empty changelog section '{section}' in {changelog}.")
+
+    if loader is None:
+        return public_notes
+
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(?:\.[0-9]+)*", section):
+        override = changelog.parent / "changelogs" / section / f"{loader}.md"
+        if override.exists() or override.is_symlink():
+            notes = override.read_text(encoding="utf-8")
+            if not notes.strip():
+                raise ValueError(f"Loader notes override is empty: {override}.")
+            return notes.strip()
+
+    loader_name = {"fabric": "Fabric", "neoforge": "NeoForge"}[loader]
+    # Tailor only the standard compatibility bullet; other release copy stays verbatim.
+    return re.sub(
+        r"(?m)^(- Updated compatibility to Minecraft [0-9]+(?:\.[0-9]+)* for )Fabric and NeoForge\.$",
+        lambda match: f"{match.group(1)}{loader_name}.",
+        public_notes,
+    ).strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -59,15 +75,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--changelog", type=Path, default=DEFAULT_CHANGELOG)
     parser.add_argument("--section", required=True)
     parser.add_argument("--loader", choices=("fabric", "neoforge"),
-                        help="Tailor compatibility notes for a marketplace loader upload.")
+                        help="Use a loader override if present, or tailor the public compatibility notes.")
     args = parser.parse_args(argv)
 
-    extracted = extract_section(args.changelog, args.section, args.loader)
-    if not extracted.strip():
-        print(f"Could not find non-empty changelog section '{args.section}' in {args.changelog}.", file=sys.stderr)
+    try:
+        print(release_notes(args.changelog, args.section, args.loader))
+    except (ValueError, OSError) as error:
+        print(error, file=sys.stderr)
         return 1
 
-    print(extracted)
     return 0
 
 

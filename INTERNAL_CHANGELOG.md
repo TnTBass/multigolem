@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented release preparation, notes preview, and packaged-jar verification in the [release guide](docs/release.md). Tag releases validate the public changelog and loader notes, including optional per-loader Markdown overrides. Marketplace recovery now uploads one selected loader jar from the existing GitHub Release to the selected marketplace.
+
 - Documented agent setup, release authorization, and Fabric and NeoForge verification in the root agent guide and multiloader matrix. Updated the NeoForge client guide to reflect its config screen and networking responsibilities.
 
 - Added Client and Server environment tags to CurseForge upload metadata, following the CarryBabyAnimals upload fix, and reject API error-code responses before reporting success.

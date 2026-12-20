@@ -13,5 +13,6 @@
 
 ## Handoff and release
 
+- Follow the [release guide](docs/release.md) for release preparation, approval, publishing, and marketplace recovery.
 - Record decisions, verified milestones, and pending work in the relevant feature or port notes. Use `CHANGELOG.md` for player-facing changes and `INTERNAL_CHANGELOG.md` for maintainer-facing changes.
-- Get explicit authorization before pushing a `v*` tag or manually dispatching the [release workflow](.github/workflows/release.yml). Both can publish artifacts.
+- Get explicit authorization before pushing a `v*` tag or manually running a workflow that publishes or edits a live listing.

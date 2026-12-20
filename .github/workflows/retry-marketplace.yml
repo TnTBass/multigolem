@@ -1,0 +1,103 @@
+name: retry marketplace upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release tag, for example v0.8.2+mc26.3
+        required: true
+        type: string
+      marketplace:
+        description: Failed marketplace
+        required: true
+        type: choice
+        options:
+          - modrinth
+          - curseforge
+      loader:
+        description: Failed loader
+        required: true
+        type: choice
+        options:
+          - fabric
+          - neoforge
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_REF: ${{ inputs.release_tag }}
+  MARKETPLACE: ${{ inputs.marketplace }}
+  LOADER: ${{ inputs.loader }}
+
+jobs:
+  retry:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: validate retry selection
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "Release tags must match v<major>.<minor>.<patch>+mc<mc-version>."
+            exit 1
+          fi
+          case "$MARKETPLACE" in
+            modrinth|curseforge) ;;
+            *) echo "Choose modrinth or curseforge."; exit 1 ;;
+          esac
+          case "$LOADER" in
+            fabric|neoforge) ;;
+            *) echo "Choose fabric or neoforge."; exit 1 ;;
+          esac
+      - name: checkout workflow tools
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: checkout notes from release tag
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          path: release-source
+          persist-credentials: false
+      - name: prepare the selected release artifact and notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${RELEASE_REF#v}"
+          python scripts/extract-changelog-section.py --changelog release-source/CHANGELOG.md \
+            --section "$version" --loader "$LOADER" > retry-notes.md
+          asset="multigolem-${LOADER}-${version}.jar"
+          jar_dir="build/retry"
+          mkdir -p "$jar_dir"
+          gh release download "$RELEASE_REF" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$jar_dir"
+          test -s "$jar_dir/$asset"
+      - name: retry Modrinth upload
+        if: ${{ inputs.marketplace == 'modrinth' }}
+        shell: pwsh
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          $version = $env:RELEASE_REF.Substring(1)
+          $loader = $env:LOADER
+          ./scripts/upload-modrinth.ps1 `
+            -SkipDescriptionSync `
+            -Loader $loader `
+            -Version $version `
+            -JarPath "build/retry/multigolem-$loader-$version.jar" `
+            -ChangelogPath "retry-notes.md"
+      - name: retry CurseForge upload
+        if: ${{ inputs.marketplace == 'curseforge' }}
+        shell: pwsh
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ secrets.CURSEFORGE_PROJECT_ID }}
+        run: |
+          $version = $env:RELEASE_REF.Substring(1)
+          $loader = $env:LOADER
+          ./scripts/upload-curseforge.ps1 `
+            -Loader $loader `
+            -Version $version `
+            -JarPath "build/retry/multigolem-$loader-$version.jar" `
+            -ChangelogPath "retry-notes.md"
