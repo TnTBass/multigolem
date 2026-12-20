@@ -98,9 +98,20 @@ if ($null -eq $project -or [string]::IsNullOrWhiteSpace($project.id)) {
 }
 $projectId = $project.id
 
+if (!$SyncDescriptionOnly) {
+    $projectVersions = Invoke-RestMethod `
+        -Uri "https://api.modrinth.com/v2/project/$projectId/version" `
+        -Headers $headers
+    foreach ($existingVersion in $projectVersions) {
+        if ($existingVersion.version_number -ceq $Version -and $existingVersion.loaders -contains $Loader) {
+            Write-Host "MultiGolem $Version already exists on Modrinth for $Loader (version $($existingVersion.id))."
+            return
+        }
+    }
+}
+
 if (!$SkipDescriptionSync) {
     # Sync the project description from docs/modrinth-listing.md.
-    # This runs on every release so the live page always reflects the repo source.
     $listingDoc = Join-Path $root "docs/modrinth-listing.md"
     if (Test-Path -LiteralPath $listingDoc) {
         $listingContent = (Get-Content -Raw -LiteralPath $listingDoc) -replace "`r`n", "`n"

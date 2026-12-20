@@ -44,6 +44,9 @@ jobs:
       - name: verify CurseForge upload metadata
         shell: pwsh
         run: ./scripts/test-upload-curseforge.ps1
+      - name: verify Modrinth upload behavior
+        shell: pwsh
+        run: ./scripts/test-upload-modrinth.ps1
       - name: verify release artifacts
         run: |
           version="${RELEASE_REF#v}"

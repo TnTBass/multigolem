@@ -1,13 +1,13 @@
 """Exercise the retry workflow's selection and artifact preparation with a fake gh."""
-import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
-import sys
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +16,7 @@ VERSION = "0.8.2+mc26.3"
 TAG = f"v{VERSION}"
 PUBLIC_NOTES = "- Updated compatibility to Minecraft 26.3 for Fabric and NeoForge."
 ORIGINAL_JAR = b"original GitHub Release asset"
+RUN_COMMAND = subprocess.run
 
 
 def run_block(name):
@@ -31,28 +32,15 @@ class RetryMarketplaceTest(unittest.TestCase):
         self.released = self.root / "release-source"
         self.released.mkdir()
         (self.released / "CHANGELOG.md").write_text(f"## {VERSION}\n\n{PUBLIC_NOTES}\n", encoding="utf-8")
-        (self.root / "scripts").symlink_to(ROOT / "scripts")
-        (self.root / "python").symlink_to(sys.executable)
-        self.gh = self.root / "gh"
-        self.gh.write_text(
-            f"#!{sys.executable}\n" + textwrap.dedent(f"""\
-            import json
-            import os
-            from pathlib import Path
-            import sys
-
-            Path("gh-call.json").write_text(json.dumps(sys.argv[1:]))
-            if os.environ.get("MOCK_DOWNLOAD") == "missing":
-                sys.exit(1)
-            asset = Path(sys.argv[sys.argv.index("--dir") + 1]) / sys.argv[sys.argv.index("--pattern") + 1]
-            asset.write_bytes(b"" if os.environ.get("MOCK_DOWNLOAD") == "empty" else {ORIGINAL_JAR!r})
-            """),
-            encoding="utf-8",
-        )
-        self.gh.chmod(0o755)
+        (self.root / "scripts").mkdir()
+        for name in ("extract-changelog-section.py", "release_note_style.py"):
+            shutil.copyfile(ROOT / "scripts" / name, self.root / "scripts" / name)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
+        self.download_calls = []
         self.env = {
-            **os.environ,
-            "PATH": f"{self.root}{os.pathsep}{os.environ['PATH']}",
+            "DISPATCH_REF": "refs/heads/trunk",
+            "DEFAULT_BRANCH": "trunk",
             "RELEASE_REF": TAG,
             "MARKETPLACE": "curseforge",
             "LOADER": "fabric",
@@ -60,11 +48,23 @@ class RetryMarketplaceTest(unittest.TestCase):
             "MOCK_DOWNLOAD": "ok",
         }
 
+    def run_command(self, args, **kwargs):
+        if args[0] != "gh":
+            self.assertEqual(args[1], "scripts/extract-changelog-section.py")
+            return RUN_COMMAND(args, stderr=subprocess.PIPE, **kwargs)
+
+        self.download_calls.append(args)
+        outcome = os.environ["MOCK_DOWNLOAD"]
+        if outcome == "missing":
+            raise subprocess.CalledProcessError(1, args)
+        asset = args[args.index("--pattern") + 1]
+        destination = Path(args[args.index("--dir") + 1])
+        (destination / asset).write_bytes(b"" if outcome == "empty" else ORIGINAL_JAR)
+        return subprocess.CompletedProcess(args, 0)
+
     def step(self, name, **env):
-        return subprocess.run(
-            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run_block(name)],
-            cwd=self.root, env={**self.env, **env}, text=True, capture_output=True,
-        )
+        with patch.dict(os.environ, {**self.env, **env}), patch("subprocess.run", side_effect=self.run_command):
+            exec(compile(run_block(name), f"{name} workflow step", "exec"), {})
 
     def test_downloads_only_the_selected_original_jar_with_tagged_loader_notes(self):
         overrides = self.released / "changelogs" / VERSION
@@ -77,15 +77,14 @@ class RetryMarketplaceTest(unittest.TestCase):
             ):
                 with self.subTest(marketplace=marketplace, loader=loader):
                     selection = {"MARKETPLACE": marketplace, "LOADER": loader}
-                    validation = self.step("validate retry selection", **selection)
-                    self.assertEqual(validation.returncode, 0, validation.stderr)
-                    prep = self.step("prepare the selected release artifact and notes", **selection)
-                    self.assertEqual(prep.returncode, 0, prep.stderr)
+                    self.step("validate retry selection", **selection)
+                    self.step("prepare the selected release artifact and notes", **selection)
                     asset = f"multigolem-{loader}-{VERSION}.jar"
-                    self.assertEqual(json.loads((self.root / "gh-call.json").read_text()), [
-                        "release", "download", TAG, "--repo", "TnTBass/multigolem",
+                    self.assertEqual(self.download_calls, [[
+                        "gh", "release", "download", TAG, "--repo", "TnTBass/multigolem",
                         "--pattern", asset, "--dir", "build/retry",
-                    ])
+                    ]])
+                    self.download_calls.clear()
                     jar = self.root / "build/retry" / asset
                     self.assertEqual(jar.read_bytes(), ORIGINAL_JAR)
                     self.assertEqual(list(jar.parent.iterdir()), [jar])
@@ -99,20 +98,31 @@ class RetryMarketplaceTest(unittest.TestCase):
             {"MARKETPLACE": "all"},
             {"LOADER": "*"},
         ):
-            with self.subTest(selection=selection):
-                self.assertNotEqual(self.step("validate retry selection", **selection).returncode, 0)
+            with self.subTest(selection=selection), self.assertRaises(SystemExit):
+                self.step("validate retry selection", **selection)
+
+    def test_requires_the_configured_default_branch_before_credentials(self):
+        self.assertIn("DISPATCH_REF: ${{ github.ref }}", WORKFLOW)
+        self.assertIn("DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}", WORKFLOW)
+        self.assertLess(WORKFLOW.index("validate retry selection"), WORKFLOW.index("GH_TOKEN:"))
+        self.assertLess(WORKFLOW.index("validate retry selection"), WORKFLOW.index("secrets."))
+        for ref in ("refs/heads/main", "refs/tags/trunk", "refs/heads/feature"):
+            with self.subTest(ref=ref), self.assertRaisesRegex(SystemExit, "default branch"):
+                self.step("validate retry selection", DISPATCH_REF=ref)
+        with self.assertRaisesRegex(SystemExit, "default branch"):
+            self.step("validate retry selection", DISPATCH_REF="refs/heads/", DEFAULT_BRANCH="")
 
     def test_fails_without_tagged_notes_before_downloading(self):
         (self.released / "CHANGELOG.md").write_text("## Unreleased\n", encoding="utf-8")
-        prep = self.step("prepare the selected release artifact and notes")
-        self.assertNotEqual(prep.returncode, 0)
-        self.assertFalse((self.root / "gh-call.json").exists())
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.step("prepare the selected release artifact and notes")
+        self.assertIn(b"Could not find non-empty changelog section", failure.exception.stderr)
+        self.assertEqual(self.download_calls, [])
 
     def test_fails_without_a_nonempty_download(self):
-        for outcome in ("missing", "empty"):
-            with self.subTest(outcome=outcome):
-                prep = self.step("prepare the selected release artifact and notes", MOCK_DOWNLOAD=outcome)
-                self.assertNotEqual(prep.returncode, 0)
+        for outcome, error in (("missing", subprocess.CalledProcessError), ("empty", SystemExit)):
+            with self.subTest(outcome=outcome), self.assertRaises(error):
+                self.step("prepare the selected release artifact and notes", MOCK_DOWNLOAD=outcome)
 
     def test_workflow_only_uploads_to_the_selected_marketplace(self):
         self.assertIn("ref: refs/tags/${{ inputs.release_tag }}", WORKFLOW)

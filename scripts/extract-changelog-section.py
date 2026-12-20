@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from release_note_style import read_loader_notes
+
 
 DEFAULT_CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
 
@@ -56,10 +58,7 @@ def release_notes(changelog: Path, section: str, loader: str | None = None) -> s
     if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(?:\.[0-9]+)*", section):
         override = changelog.parent / "changelogs" / section / f"{loader}.md"
         if override.exists() or override.is_symlink():
-            notes = override.read_text(encoding="utf-8")
-            if not notes.strip():
-                raise ValueError(f"Loader notes override is empty: {override}.")
-            return notes.strip()
+            return read_loader_notes(override)
 
     loader_name = {"fabric": "Fabric", "neoforge": "NeoForge"}[loader]
     # Tailor only the standard compatibility bullet; other release copy stays verbatim.

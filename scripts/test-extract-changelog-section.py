@@ -103,6 +103,12 @@ class ExtractChangelogSectionTest(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("Loader notes override is empty", result.stderr)
 
+            (overrides / "fabric.md").write_text("- Task 42: Refactored IronGolemRendererMixin.\n", encoding="utf-8")
+            result = preview(changelog, version, "--loader", "fabric")
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("line 1: mixin implementation detail", result.stderr)
+
             (overrides / "fabric.md").write_text("- Fabric release details.\n", encoding="utf-8")
             changelog.write_text("## Unreleased\n", encoding="utf-8")
             result = preview(changelog, version, "--loader", "fabric")

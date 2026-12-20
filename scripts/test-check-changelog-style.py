@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import sys
 import tempfile
 import unittest
@@ -96,6 +98,24 @@ class ChangelogStyleTest(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertIn("Could not find changelog section", result.message)
+
+    def test_unreleased_gate_checks_versioned_loader_overrides(self):
+        checker = load_checker()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            changelog = root / "CHANGELOG.md"
+            changelog.write_text("## Unreleased\n", encoding="utf-8")
+            overrides = root / "changelogs" / "0.8.2+mc26.3"
+            overrides.mkdir(parents=True)
+            (overrides / "neoforge.md").write_text("- Fixed a crash when healing a golem.\n", encoding="utf-8")
+            args = ["--changelog", str(changelog), "--section", "Unreleased"]
+            self.assertEqual(checker.main(args), 0)
+
+            (overrides / "fabric.md").write_text("- Task 12: Updated the entrypoint.\n", encoding="utf-8")
+            stderr = StringIO()
+            with redirect_stdout(StringIO()), redirect_stderr(stderr):
+                self.assertEqual(checker.main(args), 1)
+            self.assertIn("line 1: task-numbered implementation log: Task 12:", stderr.getvalue())
 
 
 if __name__ == "__main__":

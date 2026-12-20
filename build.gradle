@@ -88,7 +88,7 @@ tasks.register("checkChangelog") {
 			return
 		}
 
-		def releasablePattern = ~/^(src\/(common|commonClient|fabric|fabricClient|neoforge|neoforgeClient)\/|build\.gradle|settings\.gradle|gradle\.properties|gradle\/|\.github\/workflows\/|README\.md$)/
+		def releasablePattern = ~/^(src\/(common|commonClient|fabric|fabricClient|neoforge|neoforgeClient)\/|build\.gradle|settings\.gradle|gradle\.properties|gradle\/|\.github\/workflows\/|changelogs\/|README\.md$)/
 		def releasableFiles = changedFiles.findAll { it ==~ releasablePattern || it.find(releasablePattern) }
 
 		if (releasableFiles.isEmpty()) {
@@ -102,7 +102,7 @@ tasks.register("checkChangelog") {
 			throw new GradleException("Releasable or release-process changes require a CHANGELOG.md or INTERNAL_CHANGELOG.md update under Unreleased.\n\nReleasable files:\n${releasableFiles.join("\n")}")
 		}
 
-		def publicFacingPattern = ~/^(src\/(common|commonClient|fabric|fabricClient)\/|README\.md$)/
+		def publicFacingPattern = ~/^(src\/(common|commonClient|fabric|fabricClient)\/|changelogs\/|README\.md$)/
 		def publicFacingFiles = releasableFiles.findAll { it ==~ publicFacingPattern || it.find(publicFacingPattern) }
 		if (!publicFacingFiles.isEmpty() && !changedFiles.contains("CHANGELOG.md")) {
 			throw new GradleException("Player/server-admin-facing changes require a CHANGELOG.md update, not only INTERNAL_CHANGELOG.md.\n\nPublic-facing files:\n${publicFacingFiles.join("\n")}")
@@ -155,10 +155,12 @@ tasks.register("checkWrapperChecksum") {
 
 tasks.register("checkReleaseNotesStyle") {
 	group = "verification"
-	description = "Requires CHANGELOG.md release notes to be written for players and server admins."
+	description = "Requires public and loader release notes to be written for players and server admins."
 
 	inputs.file("CHANGELOG.md")
 	inputs.file("scripts/check-changelog-style.py")
+	inputs.file("scripts/release_note_style.py")
+	inputs.files(fileTree("changelogs"))
 
 	doLast {
 		def python = providers.environmentVariable("PYTHON").getOrElse("python")
@@ -177,7 +179,28 @@ tasks.register("checkReleaseNotesStyle") {
 			logger.error(stderr)
 		}
 		if (result.result.get().exitValue != 0) {
-			throw new GradleException("Release notes style gate failed for CHANGELOG.md section '${section}'.")
+			throw new GradleException("Release notes style gate failed.")
+		}
+	}
+}
+
+tasks.register("testReleaseWorkflows") {
+	group = "verification"
+	description = "Runs offline Python fixtures for release notes and marketplace retries."
+
+	doLast {
+		def python = providers.environmentVariable("PYTHON").getOrElse("python")
+		[
+			"test-check-changelog-style.py",
+			"test-extract-changelog-section.py",
+			"test-retry-marketplace.py"
+		].each { script ->
+			def result = providers.exec {
+				commandLine(python, "scripts/${script}")
+				ignoreExitValue = true
+			}
+			logger.lifecycle(result.standardOutput.asText.get() + result.standardError.asText.get())
+			result.result.get().assertNormalExitValue()
 		}
 	}
 }
@@ -361,7 +384,7 @@ tasks.register("releaseReminder") {
 
 tasks.named("check") {
 	// V4-specific guard: keep reviewed handoff artifacts intact through the V4 branch lifecycle.
-	dependsOn(":fabric:test", ":fabric:build", ":neoforge:build", "checkChangelog", "checkWrapperChecksum", "checkReleaseNotesStyle", "checkV4PlanningHandoff", "checkReleaseDocs", "checkMultiloaderReleaseSources", "checkUnitTestCompanions", "checkCommonSourceSetsLoaderNeutral")
+	dependsOn(":fabric:test", ":fabric:build", ":neoforge:build", "checkChangelog", "checkWrapperChecksum", "checkReleaseNotesStyle", "testReleaseWorkflows", "checkV4PlanningHandoff", "checkReleaseDocs", "checkMultiloaderReleaseSources", "checkUnitTestCompanions", "checkCommonSourceSetsLoaderNeutral")
 }
 
 tasks.named("build") {

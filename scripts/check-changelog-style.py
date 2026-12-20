@@ -9,21 +9,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from release_note_style import development_log_findings, read_loader_notes
+
 
 DEFAULT_CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
-
-DEVELOPMENT_LOG_PATTERNS = [
-    (re.compile(r"\bTasks?\s+\d+(?:[–-]\d+)?:", re.IGNORECASE), "task-numbered implementation log"),
-    (re.compile(r"\b[A-Za-z0-9_]+Mixin\b"), "mixin implementation detail"),
-    (re.compile(r"\bSTREAM_CODEC\b"), "network implementation detail"),
-    (re.compile(r"\bALLOW_DAMAGE\b"), "event-hook implementation detail"),
-    (re.compile(r"\bTAIL inject\b", re.IGNORECASE), "mixin injection detail"),
-    (re.compile(r"\bentrypoint\b", re.IGNORECASE), "loader implementation detail"),
-    (re.compile(r"\bdrafted at\b", re.IGNORECASE), "document workflow note"),
-    (re.compile(r"\bCodex-reviewed\b", re.IGNORECASE), "agent workflow note"),
-    (re.compile(r"\bimplementation plan\b", re.IGNORECASE), "planning workflow note"),
-    (re.compile(r"\bdocs/superpowers/"), "internal planning path"),
-]
 
 
 @dataclass
@@ -73,12 +62,7 @@ def check_changelog(changelog: Path, section: str) -> CheckResult:
     if section_lines is None:
         return CheckResult(False, f"Could not find changelog section '{section}' in {changelog}.")
 
-    findings: list[str] = []
-    for line_number, line in section_lines:
-        for pattern, reason in DEVELOPMENT_LOG_PATTERNS:
-            match = pattern.search(line)
-            if match:
-                findings.append(f"line {line_number}: {reason}: {match.group(0)}")
+    findings = development_log_findings(section_lines)
 
     if not findings:
         return CheckResult(True, f"Changelog section '{section}' is written in release-note style.")
@@ -100,7 +84,15 @@ def main(argv: list[str] | None = None) -> int:
 
     result = check_changelog(args.changelog, args.section)
     print(result.message, file=sys.stderr if not result.ok else sys.stdout)
-    return 0 if result.ok else 1
+    ok = result.ok
+    for override in sorted((args.changelog.parent / "changelogs").glob("*/*.md")):
+        if override.name in ("fabric.md", "neoforge.md"):
+            try:
+                read_loader_notes(override)
+            except (ValueError, OSError) as error:
+                print(error, file=sys.stderr)
+                ok = False
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

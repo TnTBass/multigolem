@@ -35,20 +35,23 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: validate retry selection
-        shell: bash
+        shell: python
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [[ ! "$RELEASE_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(\.[0-9]+)*$ ]]; then
-            echo "Release tags must match v<major>.<minor>.<patch>+mc<mc-version>."
-            exit 1
-          fi
-          case "$MARKETPLACE" in
-            modrinth|curseforge) ;;
-            *) echo "Choose modrinth or curseforge."; exit 1 ;;
-          esac
-          case "$LOADER" in
-            fabric|neoforge) ;;
-            *) echo "Choose fabric or neoforge."; exit 1 ;;
-          esac
+          import os
+          import re
+
+          default_branch = os.environ["DEFAULT_BRANCH"]
+          if not default_branch or os.environ["DISPATCH_REF"] != f"refs/heads/{default_branch}":
+              raise SystemExit("Dispatch marketplace retries from the repository's default branch.")
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(?:\.[0-9]+)*", os.environ["RELEASE_REF"]):
+              raise SystemExit("Release tags must match v<major>.<minor>.<patch>+mc<mc-version>.")
+          if os.environ["MARKETPLACE"] not in ("modrinth", "curseforge"):
+              raise SystemExit("Choose modrinth or curseforge.")
+          if os.environ["LOADER"] not in ("fabric", "neoforge"):
+              raise SystemExit("Choose fabric or neoforge.")
       - name: checkout workflow tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
@@ -61,18 +64,33 @@ jobs:
           path: release-source
           persist-credentials: false
       - name: prepare the selected release artifact and notes
-        shell: bash
+        shell: python
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${RELEASE_REF#v}"
-          python scripts/extract-changelog-section.py --changelog release-source/CHANGELOG.md \
-            --section "$version" --loader "$LOADER" > retry-notes.md
-          asset="multigolem-${LOADER}-${version}.jar"
-          jar_dir="build/retry"
-          mkdir -p "$jar_dir"
-          gh release download "$RELEASE_REF" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$jar_dir"
-          test -s "$jar_dir/$asset"
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          tag = os.environ["RELEASE_REF"]
+          version = tag[1:]
+          loader = os.environ["LOADER"]
+          notes = subprocess.check_output([
+              sys.executable, "scripts/extract-changelog-section.py",
+              "--changelog", "release-source/CHANGELOG.md", "--section", version, "--loader", loader,
+          ])
+          Path("retry-notes.md").write_bytes(notes)
+          asset = f"multigolem-{loader}-{version}.jar"
+          jar_dir = "build/retry"
+          Path(jar_dir).mkdir(parents=True, exist_ok=True)
+          subprocess.run([
+              "gh", "release", "download", tag, "--repo", os.environ["GITHUB_REPOSITORY"],
+              "--pattern", asset, "--dir", jar_dir,
+          ], check=True)
+          jar = Path(jar_dir, asset)
+          if not jar.is_file() or jar.stat().st_size == 0:
+              raise SystemExit(f"GitHub Release download did not produce a nonempty {jar}.")
       - name: retry Modrinth upload
         if: ${{ inputs.marketplace == 'modrinth' }}
         shell: pwsh
