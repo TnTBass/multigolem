@@ -4,22 +4,9 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      release_ref:
-        description: 'Release tag to publish from, for example v0.8.2+mc26.3'
-        required: true
-      publish_target:
-        description: 'Publisher to run'
-        required: true
-        default: curseforge
-        type: choice
-        options:
-          - all
-          - curseforge
 
 env:
-  RELEASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.release_ref || github.ref_name }}
+  RELEASE_REF: ${{ github.ref_name }}
 
 permissions:
   contents: write
@@ -31,8 +18,14 @@ jobs:
       - name: checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_ref || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
+      - name: validate release tag
+        run: |
+          if [[ ! "${RELEASE_REF}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "Release tags must match v<major>.<minor>.<patch>+mc<mc-version>."
+            exit 1
+          fi
       - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@50e97c2cd7a37755bbfafc9c5b7cafaece252f6e # v6
       - name: setup jdk
@@ -51,19 +44,16 @@ jobs:
       - name: verify CurseForge upload metadata
         shell: pwsh
         run: ./scripts/test-upload-curseforge.ps1
-      - name: validate release tag
-        run: |
-          if [[ ! "${RELEASE_REF}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+mc[0-9]+(\.[0-9]+)*$ ]]; then
-            echo "Release tags must match v<major>.<minor>.<patch>+mc<mc-version>."
-            exit 1
-          fi
+      - name: verify Modrinth upload behavior
+        shell: pwsh
+        run: ./scripts/test-upload-modrinth.ps1
       - name: verify release artifacts
         run: |
           version="${RELEASE_REF#v}"
-          test -f "fabric/build/libs/multigolem-fabric-${version}.jar"
-          test -f "fabric/build/libs/multigolem-fabric-${version}-sources.jar"
-          test -f "neoforge/build/libs/multigolem-neoforge-${version}.jar"
-          test -f "neoforge/build/libs/multigolem-neoforge-${version}-sources.jar"
+          test -s "fabric/build/libs/multigolem-fabric-${version}.jar"
+          test -s "fabric/build/libs/multigolem-fabric-${version}-sources.jar"
+          test -s "neoforge/build/libs/multigolem-neoforge-${version}.jar"
+          test -s "neoforge/build/libs/multigolem-neoforge-${version}-sources.jar"
       - name: extract changelog notes
         run: |
           version="${RELEASE_REF#v}"
@@ -71,25 +61,18 @@ jobs:
           python scripts/extract-changelog-section.py --section "$version" --loader fabric > release-notes-fabric.md
           python scripts/extract-changelog-section.py --section "$version" --loader neoforge > release-notes-neoforge.md
       - name: create github release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_target == 'all' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${RELEASE_REF#v}"
-          notes_args=(--generate-notes)
-          if [ -s release-notes.md ]; then
-            notes_args=(--notes-file release-notes.md)
-          fi
-
           gh release create "${RELEASE_REF}" \
             "fabric/build/libs/multigolem-fabric-${version}.jar" \
             "fabric/build/libs/multigolem-fabric-${version}-sources.jar" \
             "neoforge/build/libs/multigolem-neoforge-${version}.jar" \
             "neoforge/build/libs/multigolem-neoforge-${version}-sources.jar" \
             --title "${RELEASE_REF}" \
-            "${notes_args[@]}"
+            --verify-tag --notes-file release-notes.md
       - name: publish modrinth release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_target == 'all' }}
         shell: pwsh
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
@@ -108,7 +91,6 @@ jobs:
             -JarPath "neoforge/build/libs/multigolem-neoforge-$version.jar" `
             -ChangelogPath "release-notes-neoforge.md"
       - name: publish curseforge release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_target == 'all' || inputs.publish_target == 'curseforge' }}
         shell: pwsh
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}

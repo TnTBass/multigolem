@@ -5,7 +5,8 @@ param(
     [string] $Version = "",
     [string] $JarPath = "",
     [string] $ChangelogPath = "",
-    [switch] $SyncDescriptionOnly
+    [switch] $SyncDescriptionOnly,
+    [switch] $SkipDescriptionSync
 )
 
 $ErrorActionPreference = "Stop"
@@ -97,31 +98,44 @@ if ($null -eq $project -or [string]::IsNullOrWhiteSpace($project.id)) {
 }
 $projectId = $project.id
 
-# Sync the project description from docs/modrinth-listing.md.
-# This runs on every release so the live page always reflects the repo source.
-$listingDoc = Join-Path $root "docs/modrinth-listing.md"
-if (Test-Path -LiteralPath $listingDoc) {
-    $listingContent = (Get-Content -Raw -LiteralPath $listingDoc) -replace "`r`n", "`n"
-    $descMatch = [regex]::Match($listingContent, '## Project Description\n+````markdown\n([\s\S]*?)````')
-    if ($descMatch.Success) {
-        $descBody = $descMatch.Groups[1].Value.TrimEnd()
-        $descPayload = [System.Text.Encoding]::UTF8.GetBytes((@{ body = $descBody } | ConvertTo-Json -Depth 2))
-        try {
-            Invoke-RestMethod `
-                -Uri "https://api.modrinth.com/v2/project/$Slug" `
-                -Method PATCH `
-                -Headers $headers `
-                -ContentType "application/json" `
-                -Body $descPayload | Out-Null
-            Write-Host "[MultiGolem] Synced Modrinth project description from docs/modrinth-listing.md."
-        } catch {
-            Write-Warning "[MultiGolem] Failed to sync Modrinth project description: $_"
+if (!$SyncDescriptionOnly) {
+    $projectVersions = Invoke-RestMethod `
+        -Uri "https://api.modrinth.com/v2/project/$projectId/version" `
+        -Headers $headers
+    foreach ($existingVersion in $projectVersions) {
+        if ($existingVersion.version_number -ceq $Version -and $existingVersion.loaders -contains $Loader) {
+            Write-Host "MultiGolem $Version already exists on Modrinth for $Loader (version $($existingVersion.id))."
+            return
+        }
+    }
+}
+
+if (!$SkipDescriptionSync) {
+    # Sync the project description from docs/modrinth-listing.md.
+    $listingDoc = Join-Path $root "docs/modrinth-listing.md"
+    if (Test-Path -LiteralPath $listingDoc) {
+        $listingContent = (Get-Content -Raw -LiteralPath $listingDoc) -replace "`r`n", "`n"
+        $descMatch = [regex]::Match($listingContent, '## Project Description\n+````markdown\n([\s\S]*?)````')
+        if ($descMatch.Success) {
+            $descBody = $descMatch.Groups[1].Value.TrimEnd()
+            $descPayload = [System.Text.Encoding]::UTF8.GetBytes((@{ body = $descBody } | ConvertTo-Json -Depth 2))
+            try {
+                Invoke-RestMethod `
+                    -Uri "https://api.modrinth.com/v2/project/$Slug" `
+                    -Method PATCH `
+                    -Headers $headers `
+                    -ContentType "application/json" `
+                    -Body $descPayload | Out-Null
+                Write-Host "[MultiGolem] Synced Modrinth project description from docs/modrinth-listing.md."
+            } catch {
+                Write-Warning "[MultiGolem] Failed to sync Modrinth project description: $_"
+            }
+        } else {
+            Write-Warning "[MultiGolem] Could not find '## Project Description' block in docs/modrinth-listing.md — description not synced."
         }
     } else {
-        Write-Warning "[MultiGolem] Could not find '## Project Description' block in docs/modrinth-listing.md — description not synced."
+        Write-Warning "[MultiGolem] docs/modrinth-listing.md not found — Modrinth project description was not synced."
     }
-} else {
-    Write-Warning "[MultiGolem] docs/modrinth-listing.md not found — Modrinth project description was not synced."
 }
 
 if ($SyncDescriptionOnly) {
