@@ -1,0 +1,1 @@
+- Updated compatibility to Minecraft 26.4.1 for Fabric and NeoForge.
